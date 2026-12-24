@@ -17,26 +17,12 @@ object SteamDepotDownloader {
         onProgress: (Float, String) -> Unit,
         onError: (String) -> Unit
     ): Boolean = withContext(Dispatchers.IO) {
-        val toolsDir = File(context.filesDir, "tools").apply { mkdirs() }
-        val binary = File(toolsDir, "DepotDownloader")
+        val binary = File(context.applicationInfo.nativeLibraryDir, "libDepotDownloader.so")
         val targetDir = File(context.getExternalFilesDir(null), "MCC/halo1")
         targetDir.mkdirs()
 
-        // Extrae el binario ARM64 desde assets/tools/ la primera vez
         if (!binary.exists()) {
-            try {
-                context.assets.open("tools/DepotDownloader").use { input ->
-                    binary.outputStream().use { output -> input.copyTo(output) }
-                }
-                binary.setExecutable(true)
-            } catch (e: Exception) {
-                onError("No se encontró DepotDownloader dentro del APK: ${e.message}")
-                return@withContext false
-            }
-        }
-
-        if (!binary.canExecute()) {
-            onError("Android bloqueó la ejecución de DepotDownloader en files/tools")
+            onError("Falta libDepotDownloader.so en nativeLibraryDir")
             return@withContext false
         }
 
