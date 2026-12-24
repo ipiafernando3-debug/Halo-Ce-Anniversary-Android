@@ -17,22 +17,33 @@ object SteamDepotDownloader {
         onProgress: (Float, String) -> Unit,
         onError: (String) -> Unit
     ): Boolean = withContext(Dispatchers.IO) {
-        val binary = File(context.applicationInfo.nativeLibraryDir, "libDepotDownloader.so")
-        val targetDir = File(context.getExternalFilesDir(null), "MCC/halo1")
-        targetDir.mkdirs()
+        val prootBinary = File(context.applicationInfo.nativeLibraryDir, "libproot.so")
+        val rootfsDir = File(context.filesDir, "rootfs")
+        val targetDir = File(context.getExternalFilesDir(null), "MCC/halo1").apply { mkdirs() }
 
-        if (!binary.exists()) {
-            onError("Falta libDepotDownloader.so en nativeLibraryDir")
+        if (!prootBinary.exists()) {
+            onError("Falta libproot.so (ARM64 Android) en app/src/main/jniLibs/arm64-v8a/")
             return@withContext false
         }
 
-        val cmd = listOf(
-            binary.absolutePath,
+        if (!rootfsDir.exists() || !File(rootfsDir, "lib").exists()) {
+            onError("Falta el rootfs Linux ARM64 con glibc en files/rootfs/")
+            return@withContext false
+        }
+
+        val depotArgs = listOf(
             "-app", MCC_APP_ID,
             "-depot", HALO1_DEPOT_ID,
             "-username", username,
             "-password", password,
-            "-dir", targetDir.absolutePath
+            "-dir", "/game"
+        )
+
+        val cmd = PRootRunner.buildCommand(
+            context = context,
+            rootfsDir = rootfsDir,
+            targetDir = targetDir,
+            depotArgs = depotArgs
         )
 
         return@withContext try {
