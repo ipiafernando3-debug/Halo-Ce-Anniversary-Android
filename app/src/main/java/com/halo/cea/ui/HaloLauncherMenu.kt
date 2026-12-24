@@ -33,7 +33,10 @@ fun HaloLauncherMenu(
     isSteamLinked: Boolean,
     steamIdInput: String,
     isGameDownloaded: Boolean,
+    isDownloading: Boolean,
     downloadProgress: Float,
+    downloadStatus: String,
+    downloadSizeLabel: String,
     graphicsMode: GraphicsMode,
     qualityPreset: QualityPreset,
     onSteamIdChange: (String) -> Unit,
@@ -137,7 +140,7 @@ fun HaloLauncherMenu(
                         .background(HaloPanel, RoundedCornerShape(6.dp))
                         .border(1.dp, HaloCyanDim, RoundedCornerShape(6.dp))
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
                         "ARCHIVOS DEL JUEGO (HALO 1)",
@@ -148,23 +151,46 @@ fun HaloLauncherMenu(
                     )
                     Text(
                         if (isGameDownloaded) "Halo CE Anniversary listo para iniciar."
-                        else "Solo se descargará Halo CE Anniversary (sin el resto de MCC).",
+                        else "Solo se descargará Halo CE Anniversary (aprox. 9.20 GB).",
                         color = HaloSubtext,
                         fontSize = 12.sp
                     )
-                    if (downloadProgress > 0f && !isGameDownloaded) {
-                        LinearProgressIndicator(
-                            progress = { downloadProgress },
-                            color = HaloCyan,
-                            trackColor = Color(0xFF1A2B3C),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+
+                    // Barra de descarga + peso + estado visible siempre al iniciar o fallar
+                    if (isDownloading || downloadStatus.isNotBlank()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            LinearProgressIndicator(
+                                progress = { downloadProgress.coerceIn(0f, 1f) },
+                                color = HaloCyan,
+                                trackColor = Color(0xFF1A2B3C),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = downloadStatus,
+                                    color = HaloText,
+                                    fontSize = 10.sp
+                                )
+                                Text(
+                                    text = downloadSizeLabel,
+                                    color = HaloCyan,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
+
                     if (!isGameDownloaded) {
                         HaloActionButton(
-                            text = if (downloadProgress > 0f) "DESCARGANDO..." else "DESCARGAR HALO CE",
-                            highlighted = isSteamLinked,
-                            onClick = onDownloadGame
+                            text = if (isDownloading) "DESCARGANDO..." else "DESCARGAR HALO CE",
+                            highlighted = isSteamLinked && !isDownloading,
+                            onClick = { if (!isDownloading) onDownloadGame() }
                         )
                     }
                     HaloActionButton(
