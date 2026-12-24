@@ -150,9 +150,9 @@ class MainActivity : ComponentActivity() {
                             buttons = buttons,
                             isEditMode = isEditMode,
                             cameraSensitivity = 1.2f,
-                            onButtonMove = { action, newX, newY ->
+                            onButtonDrag = { action, dx, dy ->
                                 buttons = buttons.map {
-                                    if (it.action == action) it.copy(x = newX, y = newY) else it
+                                    if (it.action == action) it.copy(x = it.x + dx, y = it.y + dy) else it
                                 }
                             },
                             onButtonPress = { action ->
