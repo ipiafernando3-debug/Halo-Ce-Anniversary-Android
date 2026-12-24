@@ -26,12 +26,13 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Descargar DepotDownloader ARM64
+      - name: Descargar DepotDownloader ARM64 en jniLibs
         run: |
-          mkdir -p app/src/main/assets/tools
+          mkdir -p app/src/main/jniLibs/arm64-v8a
           curl -L https://github.com/SteamRE/DepotDownloader/releases/latest/download/DepotDownloader-linux-arm64.zip -o dd.zip
-          unzip -o dd.zip -d app/src/main/assets/tools
-          rm dd.zip
+          unzip -o dd.zip -d temp_dd
+          mv temp_dd/DepotDownloader app/src/main/jniLibs/arm64-v8a/libDepotDownloader.so
+          rm -rf dd.zip temp_dd
 
       - name: Compilar APK Debug
         run: gradle assembleDebug
