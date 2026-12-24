@@ -26,6 +26,13 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Descargar DepotDownloader ARM64
+        run: |
+          mkdir -p app/src/main/assets/tools
+          curl -L https://github.com/SteamRE/DepotDownloader/releases/latest/download/DepotDownloader-linux-arm64.zip -o dd.zip
+          unzip -o dd.zip -d app/src/main/assets/tools
+          rm dd.zip
+
       - name: Compilar APK Debug
         run: gradle assembleDebug
 
