@@ -53,15 +53,20 @@ object SteamDepotDownloader {
                 tallocSrc.copyTo(tallocDst, overwrite = true)
             }
 
+            val prootTmp = File(context.cacheDir, "proot-tmp").apply { mkdirs() }
             val pb = ProcessBuilder(cmd).redirectErrorStream(true)
             pb.environment()["LD_LIBRARY_PATH"] =
                 "${libsDir.absolutePath}:${context.applicationInfo.nativeLibraryDir}"
+            pb.environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
             val process = pb.start()
 
             val percentRegex = Regex("""(\d{1,3}(?:\.\d{1,2})?)%""")
-            var lastLine = ""
+            val errorLines = mutableListOf<String>()
             process.inputStream.bufferedReader().forEachLine { line ->
-                if (line.isNotBlank()) lastLine = line.trim()
+                if (line.isNotBlank()) {
+                    errorLines.add(line.trim())
+                    if (errorLines.size > 4) errorLines.removeAt(0)
+                }
                 val match = percentRegex.find(line)
                 if (match != null) {
                     val pct = (match.groupValues[1].toFloatOrNull() ?: 0f) / 100f
@@ -76,7 +81,7 @@ object SteamDepotDownloader {
                 onProgress(1f, "Descarga completada")
                 true
             } else {
-                onError("Error ($exitCode): ${lastLine.take(220)}")
+                onError("Error ($exitCode): ${errorLines.joinToString(" | ").take(220)}")
                 false
             }
         } catch (e: Exception) {
