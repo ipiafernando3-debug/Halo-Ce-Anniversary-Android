@@ -46,9 +46,9 @@ object SteamDepotDownloader {
         )
 
         return@withContext try {
-            val process = ProcessBuilder(cmd)
-                .redirectErrorStream(true)
-                .start()
+            val pb = ProcessBuilder(cmd).redirectErrorStream(true)
+            pb.environment()["LD_LIBRARY_PATH"] = context.applicationInfo.nativeLibraryDir
+            val process = pb.start()
 
             val percentRegex = Regex("""(\d{1,3}(?:\.\d{1,2})?)%""")
             var lastLine = ""
@@ -68,7 +68,7 @@ object SteamDepotDownloader {
                 onProgress(1f, "Descarga completada")
                 true
             } else {
-                onError("Error ($exitCode): ${lastLine.take(80)}")
+                onError("Error ($exitCode): ${lastLine.take(220)}")
                 false
             }
         } catch (e: Exception) {
