@@ -1,26 +1,37 @@
 package com.halo.cea
 
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.halo.cea.controls.TouchControlsOverlay
 import com.halo.cea.model.ControlAction
 import com.halo.cea.model.GraphicsMode
+import com.halo.cea.model.QualityPreset
 import com.halo.cea.model.TouchButtonConfig
+import com.halo.cea.ui.HaloLauncherMenu
+import kotlinx.coroutines.delay
+
+enum class AppScreen { LAUNCHER_MENU, IN_GAME, HUD_EDITOR }
 
 class MainActivity : ComponentActivity() {
 
@@ -29,58 +40,145 @@ class MainActivity : ComponentActivity() {
         enableTrueFullscreen()
 
         setContent {
+            var currentScreen by remember { mutableStateOf(AppScreen.LAUNCHER_MENU) }
             var graphicsMode by remember { mutableStateOf(GraphicsMode.CLASSIC) }
-            var isEditMode by remember { mutableStateOf(false) }
+            var qualityPreset by remember { mutableStateOf(QualityPreset.MEDIUM) }
             var buttons by remember { mutableStateOf(defaultButtons()) }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black) // Aquí irá tu SurfaceView / Vulkan del runtime
-            ) {
-                // Barra superior mínima para probar cambio de gráficos y edición del HUD
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Button(onClick = {
-                        graphicsMode = if (graphicsMode == GraphicsMode.CLASSIC)
-                            GraphicsMode.ANNIVERSARY else GraphicsMode.CLASSIC
-                    }) {
-                        Text("Gráficos: ${graphicsMode.name}")
-                    }
-                    Button(onClick = { isEditMode = !isEditMode }) {
-                        Text(if (isEditMode) "Guardar HUD" else "Editar HUD")
-                    }
+            // Estado del menú de Steam y descarga
+            var steamIdInput by remember { mutableStateOf("") }
+            var isSteamLinked by remember { mutableStateOf(false) }
+            var isGameDownloaded by remember { mutableStateOf(false) }
+            var downloadProgress by remember { mutableFloatStateOf(0f) }
+
+            // Mensaje solo-texto en la esquina (se oculta a los 10 segundos)
+            var cornerMessage by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(cornerMessage) {
+                if (cornerMessage != null) {
+                    delay(10_000L)
+                    cornerMessage = null
+                }
+            }
+
+            when (currentScreen) {
+                AppScreen.LAUNCHER_MENU -> {
+                    HaloLauncherMenu(
+                        isSteamLinked = isSteamLinked,
+                        steamIdInput = steamIdInput,
+                        isGameDownloaded = isGameDownloaded,
+                        downloadProgress = downloadProgress,
+                        graphicsMode = graphicsMode,
+                        qualityPreset = qualityPreset,
+                        onSteamIdChange = { steamIdInput = it },
+                        onSteamSignIn = {
+                            if (steamIdInput.isNotBlank()) {
+                                isSteamLinked = true
+                                cornerMessage = "Steam vinculado"
+                            }
+                        },
+                        onDownloadGame = {
+                            // Simulación de estado; aquí se conecta tu descargador real de halo1/
+                            downloadProgress = 1f
+                            isGameDownloaded = true
+                            cornerMessage = "Halo CE Anniversary listo"
+                        },
+                        onGraphicsModeChange = { graphicsMode = it },
+                        onQualityPresetChange = { qualityPreset = it },
+                        onOpenHudEditor = { currentScreen = AppScreen.HUD_EDITOR },
+                        onPlay = {
+                            currentScreen = AppScreen.IN_GAME
+                            cornerMessage = "Gráficos: ${graphicsMode.name}"
+                        }
+                    )
                 }
 
-                TouchControlsOverlay(
-                    buttons = buttons,
-                    isEditMode = isEditMode,
-                    cameraSensitivity = 1.2f,
-                    onButtonMove = { action, newX, newY ->
-                        buttons = buttons.map {
-                            if (it.action == action) it.copy(x = newX, y = newY) else it
+                AppScreen.IN_GAME, AppScreen.HUD_EDITOR -> {
+                    val isEditMode = currentScreen == AppScreen.HUD_EDITOR
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black) // Aquí irá la SurfaceView / Vulkan del juego
+                    ) {
+                        // Mensaje solo texto en la esquina superior derecha (10 s)
+                        cornerMessage?.let { msg ->
+                            Text(
+                                text = msg,
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 12.dp, end = 20.dp)
+                            )
                         }
-                    },
-                    onButtonPress = { action ->
-                        if (action == ControlAction.TOGGLE_GRAPHICS) {
-                            graphicsMode = if (graphicsMode == GraphicsMode.CLASSIC)
-                                GraphicsMode.ANNIVERSARY else GraphicsMode.CLASSIC
+
+                        // Solo visible en modo Configuración -> Editar HUD
+                        if (isEditMode) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 12.dp)
+                                    .background(Color(0xAA0A1420), RoundedCornerShape(4.dp))
+                                    .border(1.dp, Color(0xFF38BDF8), RoundedCornerShape(4.dp))
+                                    .clickable { currentScreen = AppScreen.LAUNCHER_MENU }
+                                    .padding(horizontal = 18.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "GUARDAR HUD Y VOLVER",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
-                        // TODO: Enviar evento nativo al runtime de Halo 1
-                    },
-                    onCameraDelta = { dx, dy ->
-                        // TODO: Rotar cámara nativa (mouse look)
-                    },
-                    onMoveJoystick = { x, y ->
-                        // TODO: Enviar eje WASD al runtime
+
+                        // Botón discreto para abrir teclado (ej. login Microsoft en MCC)
+                        if (!isEditMode) {
+                            Text(
+                                text = "⌨",
+                                color = Color.White.copy(alpha = 0.45f),
+                                fontSize = 18.sp,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = 14.dp, bottom = 10.dp)
+                                    .clickable { toggleSoftKeyboard() }
+                            )
+                        }
+
+                        TouchControlsOverlay(
+                            buttons = buttons,
+                            isEditMode = isEditMode,
+                            cameraSensitivity = 1.2f,
+                            onButtonMove = { action, newX, newY ->
+                                buttons = buttons.map {
+                                    if (it.action == action) it.copy(x = newX, y = newY) else it
+                                }
+                            },
+                            onButtonPress = { action ->
+                                if (action == ControlAction.TOGGLE_GRAPHICS) {
+                                    graphicsMode = if (graphicsMode == GraphicsMode.CLASSIC)
+                                        GraphicsMode.ANNIVERSARY else GraphicsMode.CLASSIC
+                                    cornerMessage = "Gráficos: ${graphicsMode.name}"
+                                }
+                                // TODO: Enviar evento táctil al runtime de Halo 1 / MCC
+                            },
+                            onCameraDelta = { dx, dy ->
+                                // TODO: Rotar cámara nativa (mouse look)
+                            },
+                            onMoveJoystick = { x, y ->
+                                // TODO: Enviar eje WASD al runtime
+                            }
+                        )
                     }
-                )
+                }
             }
         }
+    }
+
+    private fun toggleSoftKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0)
     }
 
     private fun enableTrueFullscreen() {
