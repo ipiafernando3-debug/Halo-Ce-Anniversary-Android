@@ -46,8 +46,16 @@ object SteamDepotDownloader {
         )
 
         return@withContext try {
+            val libsDir = File(context.cacheDir, "libs").apply { mkdirs() }
+            val tallocSrc = File(context.applicationInfo.nativeLibraryDir, "libtalloc.so")
+            val tallocDst = File(libsDir, "libtalloc.so.2")
+            if (tallocSrc.exists() && !tallocDst.exists()) {
+                tallocSrc.copyTo(tallocDst, overwrite = true)
+            }
+
             val pb = ProcessBuilder(cmd).redirectErrorStream(true)
-            pb.environment()["LD_LIBRARY_PATH"] = context.applicationInfo.nativeLibraryDir
+            pb.environment()["LD_LIBRARY_PATH"] =
+                "${libsDir.absolutePath}:${context.applicationInfo.nativeLibraryDir}"
             val process = pb.start()
 
             val percentRegex = Regex("""(\d{1,3}(?:\.\d{1,2})?)%""")
