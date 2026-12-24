@@ -24,7 +24,7 @@ fun TouchControlsOverlay(
     buttons: List<TouchButtonConfig>,
     isEditMode: Boolean,
     cameraSensitivity: Float,
-    onButtonMove: (ControlAction, Float, Float) -> Unit,
+    onButtonDrag: (ControlAction, Float, Float) -> Unit,
     onButtonPress: (ControlAction) -> Unit,
     onCameraDelta: (dx: Float, dy: Float) -> Unit,
     onMoveJoystick: (x: Float, y: Float) -> Unit
@@ -77,7 +77,7 @@ fun TouchControlsOverlay(
                         if (isEditMode) {
                             detectDragGestures { change, drag ->
                                 change.consume()
-                                onButtonMove(btn.action, btn.x + drag.x, btn.y + drag.y)
+                                onButtonDrag(btn.action, drag.x, drag.y)
                             }
                         } else {
                             awaitPointerEventScope {
