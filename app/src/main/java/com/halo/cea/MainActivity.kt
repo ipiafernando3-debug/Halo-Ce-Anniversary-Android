@@ -31,6 +31,7 @@ import com.halo.cea.model.GraphicsMode
 import com.halo.cea.model.QualityPreset
 import com.halo.cea.model.TouchButtonConfig
 import com.halo.cea.ui.HaloLauncherMenu
+import com.halo.cea.ui.SteamDownloadDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
             var isSteamLinked by remember { mutableStateOf(false) }
             var isGameDownloaded by remember { mutableStateOf(false) }
             var isDownloading by remember { mutableStateOf(false) }
+            var showDownloadDialog by remember { mutableStateOf(false) }
             var downloadProgress by remember { mutableFloatStateOf(0f) }
             var downloadStatus by remember { mutableStateOf("") }
             var downloadSizeLabel by remember { mutableStateOf("0.00 / 9.20 GB") }
@@ -85,34 +87,7 @@ class MainActivity : ComponentActivity() {
                             currentScreen = AppScreen.STEAM_LOGIN
                         },
                         onDownloadGame = {
-                            isDownloading = true
-                            downloadStatus = "Iniciando descarga..."
-                            scope.launch {
-                                val ok = SteamDepotDownloader.downloadHaloCEAnniversary(
-                                    context = this@MainActivity,
-                                    username = steamIdInput,
-                                    password = "",
-                                    onProgress = { progress, status ->
-                                        downloadProgress = progress
-                                        downloadStatus = status
-                                        val downloadedGb = 9.20f * progress
-                                        downloadSizeLabel = String.format("%.2f / 9.20 GB", downloadedGb)
-                                    },
-                                    onError = { error ->
-                                        isDownloading = false
-                                        downloadStatus = error
-                                        cornerMessage = error
-                                    }
-                                )
-                                isDownloading = false
-                                if (ok) {
-                                    isGameDownloaded = true
-                                    downloadProgress = 1f
-                                    downloadSizeLabel = "9.20 / 9.20 GB"
-                                    downloadStatus = "Descarga completada"
-                                    cornerMessage = "Halo CE Anniversary descargado"
-                                }
-                            }
+                            showDownloadDialog = true
                         },
                         onGraphicsModeChange = { graphicsMode = it },
                         onQualityPresetChange = { qualityPreset = it },
@@ -122,6 +97,42 @@ class MainActivity : ComponentActivity() {
                             cornerMessage = "Gráficos: ${graphicsMode.name}"
                         }
                     )
+
+                    if (showDownloadDialog) {
+                        SteamDownloadDialog(
+                            onDismiss = { showDownloadDialog = false },
+                            onConfirm = { user, pass, _ ->
+                                showDownloadDialog = false
+                                isDownloading = true
+                                downloadStatus = "Iniciando descarga..."
+                                scope.launch {
+                                    val ok = SteamDepotDownloader.downloadHaloCEAnniversary(
+                                        context = this@MainActivity,
+                                        username = user,
+                                        password = pass,
+                                        onProgress = { progress, status ->
+                                            downloadProgress = progress
+                                            downloadStatus = status
+                                            downloadSizeLabel = String.format("%.2f / 9.20 GB", 9.20f * progress)
+                                        },
+                                        onError = { error ->
+                                            isDownloading = false
+                                            downloadStatus = error
+                                            cornerMessage = error
+                                        }
+                                    )
+                                    isDownloading = false
+                                    if (ok) {
+                                        isGameDownloaded = true
+                                        downloadProgress = 1f
+                                        downloadSizeLabel = "9.20 / 9.20 GB"
+                                        downloadStatus = "Descarga completada"
+                                        cornerMessage = "Halo CE Anniversary descargado"
+                                    }
+                                }
+                            }
+                        )
+                    }
                 }
 
                 AppScreen.STEAM_LOGIN -> {
