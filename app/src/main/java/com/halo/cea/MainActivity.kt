@@ -54,7 +54,10 @@ class MainActivity : ComponentActivity() {
             var steamIdInput by remember { mutableStateOf("") }
             var isSteamLinked by remember { mutableStateOf(false) }
             var isGameDownloaded by remember { mutableStateOf(false) }
+            var isDownloading by remember { mutableStateOf(false) }
             var downloadProgress by remember { mutableFloatStateOf(0f) }
+            var downloadStatus by remember { mutableStateOf("") }
+            var downloadSizeLabel by remember { mutableStateOf("0.00 / 9.20 GB") }
 
             // Mensaje solo-texto en la esquina (se oculta a los 10 segundos)
             var cornerMessage by remember { mutableStateOf<String?>(null) }
@@ -71,15 +74,19 @@ class MainActivity : ComponentActivity() {
                         isSteamLinked = isSteamLinked,
                         steamIdInput = steamIdInput,
                         isGameDownloaded = isGameDownloaded,
+                        isDownloading = isDownloading,
                         downloadProgress = downloadProgress,
+                        downloadStatus = downloadStatus,
+                        downloadSizeLabel = downloadSizeLabel,
                         graphicsMode = graphicsMode,
                         qualityPreset = qualityPreset,
                         onSteamIdChange = { steamIdInput = it },
                         onSteamSignIn = {
-                            // Abre el inicio de sesión real de Steam OpenID
                             currentScreen = AppScreen.STEAM_LOGIN
                         },
                         onDownloadGame = {
+                            isDownloading = true
+                            downloadStatus = "Iniciando descarga..."
                             scope.launch {
                                 val ok = SteamDepotDownloader.downloadHaloCEAnniversary(
                                     context = this@MainActivity,
@@ -87,15 +94,22 @@ class MainActivity : ComponentActivity() {
                                     password = "",
                                     onProgress = { progress, status ->
                                         downloadProgress = progress
-                                        cornerMessage = status
+                                        downloadStatus = status
+                                        val downloadedGb = 9.20f * progress
+                                        downloadSizeLabel = String.format("%.2f / 9.20 GB", downloadedGb)
                                     },
                                     onError = { error ->
+                                        isDownloading = false
+                                        downloadStatus = error
                                         cornerMessage = error
                                     }
                                 )
+                                isDownloading = false
                                 if (ok) {
                                     isGameDownloaded = true
                                     downloadProgress = 1f
+                                    downloadSizeLabel = "9.20 / 9.20 GB"
+                                    downloadStatus = "Descarga completada"
                                     cornerMessage = "Halo CE Anniversary descargado"
                                 }
                             }
