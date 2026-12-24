@@ -20,7 +20,6 @@ object RootfsInstaller {
         val toolsDir = File(rootfsDir, "tools")
         val depotTarget = File(toolsDir, "DepotDownloader")
 
-        // Si ya está instalado, solo aseguramos que DepotDownloader esté copiado
         if (File(rootfsDir, "lib").exists() && depotTarget.exists()) {
             return@withContext true
         }
@@ -57,18 +56,24 @@ object RootfsInstaller {
             conn.disconnect()
 
             onProgress(0.75f, "Extrayendo entorno Linux...")
-            val extractExit = ProcessBuilder(
-                "tar", "-xzf", tarFile.absolutePath, "-C", rootfsDir.absolutePath
-            ).redirectErrorStream(true).start().waitFor()
+            val process = ProcessBuilder(
+                "tar",
+                "-xzf", tarFile.absolutePath,
+                "-C", rootfsDir.absolutePath,
+                "--no-same-owner",
+                "--no-same-permissions",
+                "--exclude=dev/*"
+            ).redirectErrorStream(true).start()
 
+            val lastLine = process.inputStream.bufferedReader().readLines().lastOrNull() ?: ""
+            val extractExit = process.waitFor()
             tarFile.delete()
 
-            if (extractExit != 0) {
-                onError("Error al extraer rootfs (código $extractExit)")
+            if (extractExit != 0 && !File(rootfsDir, "lib").exists()) {
+                onError("Error al extraer rootfs ($extractExit): ${lastLine.take(60)}")
                 return@withContext false
             }
 
-            // Copiar libDepotDownloader.so dentro de /tools/DepotDownloader del rootfs
             onProgress(0.95f, "Preparando DepotDownloader...")
             val srcDepot = File(context.applicationInfo.nativeLibraryDir, "libDepotDownloader.so")
             if (!srcDepot.exists()) {
