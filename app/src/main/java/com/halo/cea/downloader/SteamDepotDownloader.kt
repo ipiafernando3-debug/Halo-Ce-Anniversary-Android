@@ -51,7 +51,9 @@ object SteamDepotDownloader {
                 .start()
 
             val percentRegex = Regex("""(\d{1,3}(?:\.\d{1,2})?)%""")
+            var lastLine = ""
             process.inputStream.bufferedReader().forEachLine { line ->
+                if (line.isNotBlank()) lastLine = line.trim()
                 val match = percentRegex.find(line)
                 if (match != null) {
                     val pct = (match.groupValues[1].toFloatOrNull() ?: 0f) / 100f
@@ -66,7 +68,7 @@ object SteamDepotDownloader {
                 onProgress(1f, "Descarga completada")
                 true
             } else {
-                onError("DepotDownloader terminó con código $exitCode")
+                onError("Error ($exitCode): ${lastLine.take(80)}")
                 false
             }
         } catch (e: Exception) {
