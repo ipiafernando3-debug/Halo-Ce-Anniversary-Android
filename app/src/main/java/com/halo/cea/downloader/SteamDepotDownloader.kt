@@ -26,8 +26,7 @@ object SteamDepotDownloader {
             return@withContext false
         }
 
-        if (!rootfsDir.exists() || !File(rootfsDir, "lib").exists()) {
-            onError("Falta el rootfs Linux ARM64 con glibc en files/rootfs/")
+        if (!RootfsInstaller.ensureRootfsInstalled(context, onProgress, onError)) {
             return@withContext false
         }
 
