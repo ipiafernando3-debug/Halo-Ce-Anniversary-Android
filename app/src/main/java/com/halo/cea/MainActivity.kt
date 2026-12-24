@@ -23,15 +23,18 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.halo.cea.auth.SteamLoginScreen
 import com.halo.cea.controls.TouchControlsOverlay
+import com.halo.cea.downloader.SteamDepotDownloader
 import com.halo.cea.model.ControlAction
 import com.halo.cea.model.GraphicsMode
 import com.halo.cea.model.QualityPreset
 import com.halo.cea.model.TouchButtonConfig
 import com.halo.cea.ui.HaloLauncherMenu
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-enum class AppScreen { LAUNCHER_MENU, IN_GAME, HUD_EDITOR }
+enum class AppScreen { LAUNCHER_MENU, STEAM_LOGIN, IN_GAME, HUD_EDITOR }
 
 class MainActivity : ComponentActivity() {
 
@@ -40,12 +43,14 @@ class MainActivity : ComponentActivity() {
         enableTrueFullscreen()
 
         setContent {
+            val scope = rememberCoroutineScope()
+
             var currentScreen by remember { mutableStateOf(AppScreen.LAUNCHER_MENU) }
             var graphicsMode by remember { mutableStateOf(GraphicsMode.CLASSIC) }
             var qualityPreset by remember { mutableStateOf(QualityPreset.MEDIUM) }
             var buttons by remember { mutableStateOf(defaultButtons()) }
 
-            // Estado del menú de Steam y descarga
+            // Estado real de Steam y descarga
             var steamIdInput by remember { mutableStateOf("") }
             var isSteamLinked by remember { mutableStateOf(false) }
             var isGameDownloaded by remember { mutableStateOf(false) }
@@ -71,16 +76,29 @@ class MainActivity : ComponentActivity() {
                         qualityPreset = qualityPreset,
                         onSteamIdChange = { steamIdInput = it },
                         onSteamSignIn = {
-                            if (steamIdInput.isNotBlank()) {
-                                isSteamLinked = true
-                                cornerMessage = "Steam vinculado"
-                            }
+                            // Abre el inicio de sesión real de Steam OpenID
+                            currentScreen = AppScreen.STEAM_LOGIN
                         },
                         onDownloadGame = {
-                            // Simulación de estado; aquí se conecta tu descargador real de halo1/
-                            downloadProgress = 1f
-                            isGameDownloaded = true
-                            cornerMessage = "Halo CE Anniversary listo"
+                            scope.launch {
+                                val ok = SteamDepotDownloader.downloadHaloCEAnniversary(
+                                    context = this@MainActivity,
+                                    username = steamIdInput,
+                                    password = "",
+                                    onProgress = { progress, status ->
+                                        downloadProgress = progress
+                                        cornerMessage = status
+                                    },
+                                    onError = { error ->
+                                        cornerMessage = error
+                                    }
+                                )
+                                if (ok) {
+                                    isGameDownloaded = true
+                                    downloadProgress = 1f
+                                    cornerMessage = "Halo CE Anniversary descargado"
+                                }
+                            }
                         },
                         onGraphicsModeChange = { graphicsMode = it },
                         onQualityPresetChange = { qualityPreset = it },
@@ -88,6 +106,20 @@ class MainActivity : ComponentActivity() {
                         onPlay = {
                             currentScreen = AppScreen.IN_GAME
                             cornerMessage = "Gráficos: ${graphicsMode.name}"
+                        }
+                    )
+                }
+
+                AppScreen.STEAM_LOGIN -> {
+                    SteamLoginScreen(
+                        onSteamIdCaptured = { capturedId ->
+                            steamIdInput = capturedId
+                            isSteamLinked = true
+                            currentScreen = AppScreen.LAUNCHER_MENU
+                            cornerMessage = "Steam vinculado: $capturedId"
+                        },
+                        onCancel = {
+                            currentScreen = AppScreen.LAUNCHER_MENU
                         }
                     )
                 }
