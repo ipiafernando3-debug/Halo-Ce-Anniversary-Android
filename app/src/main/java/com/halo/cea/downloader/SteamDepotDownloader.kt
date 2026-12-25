@@ -53,11 +53,12 @@ object SteamDepotDownloader {
                 tallocSrc.copyTo(tallocDst, overwrite = true)
             }
 
-            val prootTmp = File(context.cacheDir, "proot-tmp").apply { mkdirs() }
+            val prootTmp = File(context.filesDir, "proot-tmp").apply { mkdirs() }
             val pb = ProcessBuilder(cmd).redirectErrorStream(true)
             pb.environment()["LD_LIBRARY_PATH"] =
                 "${libsDir.absolutePath}:${context.applicationInfo.nativeLibraryDir}"
             pb.environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
+            pb.environment()["PROOT_NO_SECCOMP"] = "1"
             val process = pb.start()
 
             val percentRegex = Regex("""(\d{1,3}(?:\.\d{1,2})?)%""")
